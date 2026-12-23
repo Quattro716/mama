@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>любимой маме 🌷</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+html,body{margin:0;height:100%;background:#000;overflow:hidden}
+canvas{display:block;width:100%;height:100%}
+</style>
+</head>
+<body>
+<canvas id="c"></canvas>
+<script>
+const TEXT = "любимой маме:";
+const CHARS = "мамочка";
+
+const PHOTO = new Image();
+
+const tg = window.Telegram?.WebApp;
+tg?.ready(); tg?.expand(); tg?.setBackgroundColor?.("#000000");
+
+const cv = document.getElementById("c"), g = cv.getContext("2d");
+let W, H, cw, ch, cols = 84, rows;
+function resize(){
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight;
+  cv.width = W*d; cv.height = H*d; g.setTransform(d,0,0,d,0,0);
+  cw = Math.min(W, H*0.8) / cols; ch = cw*1.25;
+  rows = Math.floor(Math.min(W, H*0.8) / ch);
+}
+addEventListener("resize", resize); resize();
+
+const off = document.createElement("canvas"); off.width = off.height = 100;
+const o = off.getContext("2d", {willReadFrequently:true});
+
+function arm(f){                       // букет: f 0..1 — бутоны растут и раскрываются
+  o.clearRect(0,0,100,100);
+  const green = "rgb(120,120,255)";      // метка «зелень»
+  const heads = [[22,36],[78,36],[36,20],[64,20],[50,38]];
+  o.strokeStyle = green; o.lineWidth = 2.6;
+  for (const [x,y] of heads){ o.beginPath(); o.moveTo(50,84); o.quadraticCurveTo(x*0.6+20,66,x,y+8); o.stroke(); o.beginPath(); o.moveTo(50,84); o.lineTo(100-x*0.5-25,97); o.stroke(); }
+  o.fillStyle = "rgb(170,170,255)";
+  for (const d of [-1,1]){ o.beginPath(); o.moveTo(50,82); o.quadraticCurveTo(50+d*48,76,50+d*42,48); o.quadraticCurveTo(50+d*20,62,50,82); o.fill(); }
+  const k = 0.4 + 0.47*f;
+  heads.forEach(([x,y]) => {
+    o.save(); o.translate(x,y+9); o.scale(k,k);
+    for (const [dx,tip,col] of [[-7,-22,150],[7,-22,185],[0,-24,240]]){
+      const open = dx*(0.5+0.7*f);
+      o.beginPath(); o.moveTo(0,2);
+      o.bezierCurveTo(open-11,-2, open-9,-15, open*1.3,tip);
+      o.bezierCurveTo(open+9,-15, open+11,-2, 0,2);
+      o.fillStyle = `rgb(${col},${col},${col})`; o.fill();
+      o.strokeStyle = "#555"; o.lineWidth = 1.2; o.stroke();
+    }
+    o.restore();
+  });
+  o.fillStyle = "#fff"; o.fillRect(43,81,14,5);     // ленточка
+  return o.getImageData(0,0,100,100).data;
+}
+const clamp = x => Math.max(0, Math.min(1, x));
+const ease  = x => { x = clamp(x); return x*x*(3-2*x); };
+const rnd   = i => { const s = Math.sin(i*127.1)*43758.5; return s - Math.floor(s); };
+
+function draw(now){
+  start ??= now; const ms = now - start;
+  const t = ms/1000;
+  const n = cols*rows, lit = new Float32Array(n).fill(-1);
+  const flex = ease((t-1)/4);
+  const metal = new Uint8Array(cols*rows);
+  const px100 = arm(flex), size = cols*0.96, hc = size*cw/ch;
+  for (let Y=0; Y<rows; Y++) for (let X=0; X<cols; X++){
+    const u = Math.floor((X - (cols-size)/2) / size * 100);
+    const v = Math.floor((Y - (rows-hc)/2) / hc * 100);
+    if (u<0||v<0||u>99||v>99) continue;
+    const i = (v*100+u)*4;
+    if (px100[i+3] > 128 && rnd(Y*cols+X+3) < ease(t/3.5)) { lit[Y*cols+X] = px100[i]/255; metal[Y*cols+X] = px100[i+2] > px100[i]+40; }
+  }
+
+  g.fillStyle = "#000"; g.fillRect(0,0,W,H);
+  const glow = g.createRadialGradient(W/2,H/2,0,W/2,H/2,Math.max(W,H)*0.55);
+  glow.addColorStop(0,"#3a0a1c"); glow.addColorStop(1,"#000");
+  g.fillStyle = glow; g.fillRect(0,0,W,H);
+
+  const gone = PHOTO.src ? ease((t-11.5)/3) : 0;                              // рассыпание
+  const x0 = (W - cols*cw)/2, y0 = (H - rows*ch)/2;
+  g.font = `bold ${cw*1.55}px monospace`; g.textAlign = "center"; g.textBaseline = "middle";
+  for (let k=0; k<n; k++){
+    const s = lit[k]; if (s < 0) continue;
+    const X = k%cols, Y = Math.floor(k/cols);
+    const px = x0 + (X+0.5)*cw + (rnd(k)-0.5)*gone*W*0.5;
+    const py = y0 + (Y+0.5)*ch + (rnd(k+7)-0.3)*gone*H*0.3;
+    const col = `hsl(343 75% ${10 + s*s*50}%)`;
+    g.globalAlpha = ease(t/1.2) * (1-gone);
+    g.fillStyle = metal[k] ? "#14401c" : col;
+    if (!gone){ g.globalAlpha *= 0.45; g.fillRect(px-cw/2, py-ch/2, cw, ch); g.globalAlpha = ease(t/1.2); }
+    g.fillStyle = metal[k] ? `hsl(125 55% ${22 + s*45}%)` : `hsl(343 85% ${28 + s*55}%)`;
+    g.fillText(CHARS[(X + Y*3) % CHARS.length], px, py);
+  }
+
+  const f = ease((t-13)/2.5);                                 // фото в конце
+  if (f && PHOTO.naturalWidth){
+    const k = Math.min(W*0.92/PHOTO.width, H*0.65/PHOTO.height);
+    const pw = PHOTO.width*k, ph = PHOTO.height*k;
+    g.globalAlpha = f; g.drawImage(PHOTO, (W-pw)/2, (H-ph)/2, pw, ph);
+  }
+
+  g.globalAlpha = 0.6; g.fillStyle = "#f7d5df"; g.font = "16px system-ui, sans-serif";
+  g.fillText(TEXT + (ms%1000 < 500 ? " |" : "  "), W/2, Math.max(70, y0 - 16));
+  g.globalAlpha = 1;
+  requestAnimationFrame(draw);
+}
+let start;
+cv.onclick = () => { if (performance.now() - start > 16000) start = undefined; };  // тап — заново
+requestAnimationFrame(draw);
+</script>
+</body>
+</html>
